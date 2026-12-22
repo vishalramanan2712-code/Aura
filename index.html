@@ -95,7 +95,7 @@
   async function askAI(input){
     const loading=bubble('Thinking…');
     try{
-      const messages=[...state.aiTurns.slice(-10),{role:'user',text:input}];
+      const messages=[...state.aiTurns.slice(-14),{role:'user',text:input}];
       const response=await fetch('/api/chat',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({messages})});
       const data=await response.json();loading.remove();
       if(!response.ok){
@@ -108,7 +108,7 @@
         return;
       }
       if(typeof data.text!=='string'||!data.text.trim())throw Error('Empty AI response');
-      state.aiTurns=messages.concat({role:'model',text:data.text}).slice(-12);
+      state.aiTurns=messages.concat({role:'model',text:data.text}).slice(-16);
       reply(data.text);
     }catch{loading.remove();reply('AI chat is unavailable on this copy of the app. Local commands still work; the hosted version needs a connected AI service for open-ended questions.')}
   }
@@ -160,13 +160,13 @@
     if(/^(?:show|list|read)\s+(?:my\s+)?(?:emails|drafts|mail)/i.test(input)){reply(state.drafts.length?`You have ${state.drafts.length} saved email draft${state.drafts.length===1?'':'s'}.`:'You have no email drafts yet.');setView('mail');return}
     if(/^(?:turn off|disable|mute)\s+(?:voice|speech|spoken responses)/i.test(input)){state.speak=false;save();reply('Spoken responses are off.');return}
     if(/^(?:turn on|enable|unmute)\s+(?:voice|speech|spoken responses)/i.test(input)){state.speak=true;save();reply('Spoken responses are on.');return}
-    if(/\b(?:what(?:'s| is) the time|current time|time now)\b/i.test(input)){reply(`It's ${new Date().toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'})}.`);return}
-    if(/\b(?:what(?:'s| is) the date|today'?s date|what day is it)\b/i.test(input)){reply(`Today is ${new Date().toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric',year:'numeric'})}.`);return}
+    if(/^(?:what(?:'s| is) the time|current time|time now)\??$/i.test(input)){reply(`It's ${new Date().toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'})}.`);return}
+    if(/^(?:what(?:'s| is) the date|today'?s date|what day is it)\??$/i.test(input)){reply(`Today is ${new Date().toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric',year:'numeric'})}.`);return}
     if(/^(?:show|list|what are)\s+(?:my\s+)?(?:tasks|reminders)/i.test(input)){const list=state.tasks.filter(t=>!t.done);reply(list.length?`You have ${list.length} open task${list.length===1?'':'s'}: ${list.slice(0,5).map(t=>t.title+(t.when?' on '+fmtDate(t.when):'')).join('; ')}.`:'You have no open tasks. Try “Remind me to study at 7 pm”.');return}
     if(/^(?:show|list|read)\s+(?:my\s+)?notes/i.test(input)){reply(state.notes.length?`Your recent notes: ${state.notes.slice(0,4).map(n=>n.content).join('; ')}.`:'You have no notes yet. Try “Make a note to revise Python”.');return}
-    if(/^(?:hello|hi|hey|hey aura)\b/i.test(input)){reply('Hey! Tell me what you need. I can handle reminders, notes, timers, searches, calendar shortcuts, and email drafts.');return}
-    if(/\b(?:thank you|thanks)\b/i.test(input)){reply('You’re welcome! What’s next?');return}
-    if(/\b(?:what can you do|help|commands)\b/i.test(input)){reply('You can make reminders and notes, set or stop timers, schedule local events, draft email, search the web, list or complete tasks, and ask the time. Try “Schedule project meeting tomorrow at 7 pm”. Say “Enable notifications” for alerts.');return}
+    if(/^(?:hello|hi|hey|hey aura)[!?. ]*$/i.test(input)){reply('Hey! Tell me what you need. I can handle reminders, notes, timers, searches, calendar shortcuts, and email drafts.');return}
+    if(/^(?:thank you|thanks)[!?. ]*$/i.test(input)){reply('You’re welcome! What’s next?');return}
+    if(/^(?:what can you do|help|commands)[!?. ]*$/i.test(input)){reply('You can make reminders and notes, set or stop timers, schedule local events, draft email, search the web, list or complete tasks, and ask the time. Try “Schedule project meeting tomorrow at 7 pm”. Say “Enable notifications” for alerts.');return}
     askAI(input);
   }
   function voiceStatus(message){$('#voice-status').textContent=message}

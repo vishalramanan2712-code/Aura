@@ -9,7 +9,7 @@ This is the GitHub and Vercel version of Aura. It contains the same frontend and
 3. In Vercel Project Settings → Environment Variables, add `GEMINI_API_KEY` with your own Google AI Studio API key for Production (and Preview if needed). Do not put your key in GitHub. Redeploy after setting or changing the key.
 4. Visit the HTTPS deployment, allow microphone access, and try a typed task, an AI question, and the orb. If Chrome speech recognition reports a network error, tap the orb again to record; tap again to finish or wait 12 seconds.
 
-The frontend stores tasks, notes, local calendar events, email drafts, activity, and timers in the current browser. The AI chat and fallback voice transcription use Vercel Functions with the server-side key. Timed alerts require the page to remain open. Email drafts open your email app for review; they do not send automatically.
+The frontend stores tasks, notes, local calendar events, email drafts, activity, and timers in the current browser. General questions use Gemini 3.8 Flash with a 3.5 Flash-Lite fallback through a Vercel Function. Both models have a free API tier with usage limits; use a free-tier AI Studio project if you do not want paid API usage. Voice transcription uses the server-side key too. Timed alerts require the page to remain open. Email drafts open your email app for review; they do not send automatically.
 
 ## Run locally on Windows
 

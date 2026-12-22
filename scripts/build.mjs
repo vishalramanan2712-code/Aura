@@ -1,0 +1,10 @@
+import { readFileSync, mkdirSync, writeFileSync, copyFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+const root = resolve(import.meta.dirname, '..');
+const html = readFileSync(resolve(root, 'index.html'), 'utf8');
+const template = readFileSync(resolve(root, 'worker/index.template.js'), 'utf8');
+mkdirSync(resolve(root, 'dist/server'), { recursive: true });
+mkdirSync(resolve(root, 'public'), { recursive: true });
+writeFileSync(resolve(root, 'dist/server/index.js'), template.replace('__HTML_JSON__', JSON.stringify(html)));
+copyFileSync(resolve(root, 'index.html'), resolve(root, 'public/index.html'));
+console.log('Built Aura for Vercel and local use');

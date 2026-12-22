@@ -1,0 +1,82 @@
+const PAGE = __HTML_JSON__;
+const json = (value, status = 200) => new Response(JSON.stringify(value), {
+  status,
+  headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }
+});
+const modelUrl = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent';
+
+export default {
+  async fetch(request, env) {
+    const url = new URL(request.url);
+    if (request.method === 'GET' && (url.pathname === '/' || url.pathname === '/index.html')) {
+      return new Response(PAGE, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' } });
+    }
+    if (url.pathname !== '/api/chat' && url.pathname !== '/api/transcribe') return new Response('Not found', { status: 404 });
+    if (request.method !== 'POST') return json({ error: 'Method not allowed' }, 405);
+    if (!env.GEMINI_API_KEY) return json({ error: 'AI_CHAT_NOT_CONFIGURED' }, 503);
+    if (url.pathname === '/api/transcribe') {
+      const mimeType = request.headers.get('content-type')?.split(';')[0].trim().toLowerCase();
+      if (!['audio/webm', 'audio/ogg', 'audio/mp4'].includes(mimeType)) return json({ error: 'UNSUPPORTED_AUDIO' }, 415);
+      const length = Number(request.headers.get('content-length'));
+      if (length > 2_000_000) return json({ error: 'AUDIO_TOO_LARGE' }, 413);
+      const audio = new Uint8Array(await request.arrayBuffer());
+      if (!audio.length || audio.length > 2_000_000) return json({ error: 'AUDIO_TOO_LARGE' }, 413);
+      let binary = '';
+      for (let i = 0; i < audio.length; i += 8192) binary += String.fromCharCode(...audio.subarray(i, i + 8192));
+      try {
+        const response = await fetch(modelUrl, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json', 'x-goog-api-key': env.GEMINI_API_KEY },
+          signal: AbortSignal.timeout(30000),
+          body: JSON.stringify({
+            contents: [{ role: 'user', parts: [
+              { text: 'Transcribe the spoken words exactly, in their original language. Return only the transcript with no commentary. If no speech is audible, return an empty response.' },
+              { inlineData: { mimeType, data: btoa(binary) } }
+            ] }],
+            generationConfig: { temperature: 0, maxOutputTokens: 400 }
+          })
+        });
+        if (!response.ok) {
+          console.error('Audio transcription failed', response.status);
+          return json({ error: response.status === 429 ? 'AI_RATE_LIMIT' : 'TRANSCRIPTION_FAILED' }, response.status === 429 ? 429 : 502);
+        }
+        const data = await response.json();
+        const text = data.candidates?.[0]?.content?.parts?.map(part => part.text || '').join('').trim();
+        return json({ text: (text || '').slice(0, 2500) });
+      } catch {
+        return json({ error: 'TRANSCRIPTION_FAILED' }, 502);
+      }
+    }
+    let payload;
+    try { payload = await request.json(); } catch { return json({ error: 'Invalid JSON' }, 400); }
+    if (!Array.isArray(payload.messages) || !payload.messages.length || payload.messages.length > 20 ||
+      payload.messages.some(m => !['user','model'].includes(m?.role) || typeof m.text !== 'string' || !m.text.trim() || m.text.length > 2500)) {
+      return json({ error: 'Invalid messages' }, 400);
+    }
+    const messages = payload.messages.slice(-12);
+    if (!messages.length || messages.at(-1).role !== 'user') return json({ error: 'Invalid conversation' }, 400);
+    const contents = messages.map(m => ({ role: m.role, parts: [{ text: m.text }] }));
+    try {
+      const response = await fetch(modelUrl, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'x-goog-api-key': env.GEMINI_API_KEY },
+        signal: AbortSignal.timeout(20000),
+        body: JSON.stringify({
+          systemInstruction: { parts: [{ text: 'You are Aura, a helpful voice and chat assistant. Answer questions clearly and concisely. The browser app handles local reminders, notes, calendar events, timers and email drafts; never claim you have created, sent, or changed one. If asked for those actions, tell the user a clear example command. Do not claim access to the user\'s phone, real calendar, email, or current web data.' }] },
+          contents,
+          generationConfig: { maxOutputTokens: 650, temperature: 0.65 }
+        })
+      });
+      if (!response.ok) {
+        const failure = await response.json().catch(() => ({}));
+        const providerCode = String(failure.error?.status || 'UNKNOWN').slice(0, 50);
+        console.error('Gemini API failure', response.status, providerCode);
+        return json({ error: response.status === 429 ? 'AI_RATE_LIMIT' : 'AI_PROVIDER_ERROR', providerStatus: response.status, providerCode }, response.status === 429 ? 429 : 502);
+      }
+      const data = await response.json();
+      const text = data.candidates?.[0]?.content?.parts?.map(part => part.text || '').join('').trim();
+      if (!text) return json({ error: 'AI_NO_RESPONSE' }, 502);
+      return json({ text: text.slice(0, 4500) });
+    } catch { return json({ error: 'AI_NETWORK_ERROR' }, 502); }
+  }
+};

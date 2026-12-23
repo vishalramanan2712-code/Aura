@@ -4,7 +4,8 @@ const json = (value, status = 200) => new Response(JSON.stringify(value), {
   headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }
 });
 const modelUrl = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent';
-const chatModels = ['gemini-3.8-flash', 'gemini-3.5-flash-lite'];
+// The lighter model normally answers faster. Keep the larger model for temporary failures.
+const chatModels = ['gemini-3.5-flash-lite', 'gemini-3.8-flash'];
 
 export default {
   async fetch(request, env) {
@@ -60,7 +61,7 @@ export default {
     const body = JSON.stringify({
       systemInstruction: { parts: [{ text: 'You are Aura, a helpful general assistant. Answer the user\'s question directly and accurately. Explain ideas step by step when useful, and provide examples or code when requested. Follow the conversation context and say when you are uncertain. The browser app itself handles local reminders, notes, calendar events, timers and email drafts; never claim you have created or sent one. Do not claim access to live web data, the user\'s phone, real calendar, or email.' }] },
       contents,
-      generationConfig: { maxOutputTokens: 2048, temperature: 0.7 }
+      generationConfig: { maxOutputTokens: 1200, temperature: 0.7 }
     });
     let lastError = { error: 'AI_NETWORK_ERROR' };
     for (const model of chatModels) {
@@ -68,7 +69,7 @@ export default {
         const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
           method: 'POST',
           headers: { 'content-type': 'application/json', 'x-goog-api-key': env.GEMINI_API_KEY },
-          signal: AbortSignal.timeout(25000),
+          signal: AbortSignal.timeout(model === chatModels[0] ? 8000 : 10000),
           body
         });
         if (!response.ok) {
